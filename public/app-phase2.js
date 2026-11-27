@@ -30,6 +30,7 @@ const cancelRevokeButton = document.querySelector("#cancel-revoke-button");
 
 let activeCode = null;
 let activeManagementToken = null;
+let mutationPending = false;
 
 document.querySelector("#year").textContent = new Date().getFullYear();
 
@@ -148,11 +149,8 @@ expirySelect.addEventListener("change", () => {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (mutationPending) return;
   setMessage("");
-  resultPanel.hidden = true;
-  copyMessage.textContent = "";
-  revokeMessage.textContent = "";
-  resetManagementState();
 
   const enteredUrl = urlInput.value.trim();
   if (!enteredUrl) {
@@ -170,20 +168,26 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
+  let parsed;
   try {
-    const parsed = new URL(enteredUrl);
-    if (!["http:", "https:"].includes(parsed.protocol)) {
-      throw new Error("Only http:// and https:// links are supported.");
-    }
-    if (parsed.username || parsed.password) {
-      throw new Error("Remove any username or password from the URL before shortening it.");
-    }
-  } catch (error) {
-    setMessage(error.message || "Enter a valid URL including https://.");
+    parsed = new URL(enteredUrl);
+  } catch {
+    setMessage("Enter a full URL starting with https:// or http://.");
+    urlInput.focus();
+    return;
+  }
+  if (!["http:", "https:"].includes(parsed.protocol)) {
+    setMessage("Only http:// and https:// links are supported.");
+    urlInput.focus();
+    return;
+  }
+  if (parsed.username || parsed.password) {
+    setMessage("Remove any username or password from the URL before shortening it.");
     urlInput.focus();
     return;
   }
 
+  mutationPending = true;
   setBusy(true);
   try {
     const response = await fetch("/api/shorten", {
@@ -204,6 +208,9 @@ form.addEventListener("submit", async (event) => {
     if (!data.code || !data.shortUrl) {
       throw new Error("QuietLink returned an incomplete response. Please refresh the page and try again.");
     }
+    // Replace the previous management key only when a new link was created.
+    copyMessage.textContent = "";
+    resetManagementState();
     activeCode = data.code;
     activeManagementToken = typeof data.managementToken === "string" && /^[a-f0-9]{64}$/i.test(data.managementToken)
       ? data.managementToken
@@ -228,6 +235,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     setMessage(error.message || "Something went wrong. Please try again.");
   } finally {
+    mutationPending = false;
     setBusy(false);
   }
 });
@@ -298,12 +306,18 @@ cancelRevokeButton.addEventListener("click", () => {
 });
 
 confirmRevokeButton.addEventListener("click", async () => {
+  if (mutationPending) {
+    revokeMessage.textContent = "Please wait for the current request to finish.";
+    return;
+  }
   if (!activeCode || !activeManagementToken) {
     revokeMessage.textContent = "The management key is unavailable. Create a new link after the latest deployment is live.";
     revokeConfirmation.hidden = true;
     return;
   }
 
+  mutationPending = true;
+  submitButton.disabled = true;
   confirmRevokeButton.disabled = true;
   cancelRevokeButton.disabled = true;
   revokeButton.disabled = true;
@@ -339,6 +353,8 @@ confirmRevokeButton.addEventListener("click", async () => {
     revokeMessage.textContent = error.message || "Revocation failed. Please try again.";
     revokeButton.disabled = false;
   } finally {
+    mutationPending = false;
+    submitButton.disabled = false;
     confirmRevokeButton.disabled = false;
     cancelRevokeButton.disabled = false;
   }
