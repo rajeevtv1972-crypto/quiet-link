@@ -9,9 +9,9 @@
   <meta name="referrer" content="no-referrer">
   <title>QuietLink — Short links, less footprint</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=20261128-revoke">
   <script src="/qrcode.min.js?v=phase2-20261016" defer></script>
-  <script src="/app-phase2.js" defer></script>
+  <script src="/app-phase2.js?v=20261128-revoke" defer></script>
 </head>
 <body>
   <div class="page-shell">
@@ -150,6 +150,26 @@
             </div>
             <p id="copy-message" class="copy-message" role="status" aria-live="polite"></p>
           </section>
+
+          <details class="result-tool-card existing-link" id="existing-link">
+            <summary>Revoke an existing link</summary>
+            <form id="existing-revoke-form" autocomplete="off">
+              <p class="management-help">Use the short URL or code and the private key you saved when you created it. No account needed.</p>
+              <label class="management-label" for="existing-code">QuietLink URL or code</label>
+              <input id="existing-code" class="management-token" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="256" required>
+              <label class="management-label" for="existing-key">Private management key</label>
+              <input id="existing-key" class="management-token" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="80" required>
+              <button type="submit" id="existing-review" class="secondary-button">Review revocation</button>
+              <div id="existing-confirmation" class="revoke-confirmation" hidden>
+                <p id="existing-target"></p>
+                <div class="revoke-confirm-actions">
+                  <button id="existing-cancel" type="button" class="secondary-button">Keep link</button>
+                  <button id="existing-confirm" type="button" class="danger-button">Yes, revoke link</button>
+                </div>
+              </div>
+              <p id="existing-status" class="management-help" role="status" aria-live="polite"></p>
+            </form>
+          </details>
 
           <div class="card-footnote"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 3.5 5v4.2c0 4 2.7 6.8 6.5 8.3 3.8-1.5 6.5-4.3 6.5-8.3V5L10 2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m7.2 9.8 1.8 1.8 3.8-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> We don't count clicks or keep a link history for you.</div>
         </section>

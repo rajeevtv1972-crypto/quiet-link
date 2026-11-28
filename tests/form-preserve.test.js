@@ -21,7 +21,7 @@ function setup(fetch) {
     }
     return nodes.get(selector);
   };
-  runInNewContext(source, { document: {querySelector:node}, navigator: {}, URL, fetch });
+  runInNewContext(source, { document: {querySelector:node}, navigator: {}, window: {addEventListener() {}}, location: {origin: "https://quiet-link.pages.dev"}, URL, fetch });
   node("#expiry").value = "3600";
   const submit = async value => {
     node("#long-url").value = value;
@@ -37,7 +37,7 @@ test("invalid input and a failed or incomplete API response keep the previous li
     calls++;
     if (url === "/api/revoke") {
       assert.deepEqual(JSON.parse(options.body), {code:"abCdeF23", managementToken: token});
-      return Response.json({revoked:true});
+      return Response.json({ok:true});
     }
     if (calls === 1) return Response.json({code:"abCdeF23", shortUrl:older, managementToken:token, expiresAt:null});
     if (calls === 2) return Response.json({error:"Temporary error"}, {status:503});
@@ -83,4 +83,40 @@ test("creating and revoking do not overlap; successful creation replaces the res
   assert.equal(node("#short-url").href, newer);
   assert.equal(node("#management-token").value, "b".repeat(64));
   assert.equal(node("#submit-button").disabled, false);
+});
+
+test("saved links use an explicit confirmation and never leave the key in the form", async () => {
+  let calls = 0;
+  const {node} = setup(async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/revoke");
+    assert.equal(options.method, "POST");
+    assert.equal(options.cache, "no-store");
+    assert.deepEqual(JSON.parse(options.body), {code:"abCdeF23", managementToken:token});
+    return Response.json({ok:true});
+  });
+  node("#existing-link").open = true;
+  const key = node("#existing-key"), code = node("#existing-code");
+  const open = () => node("#existing-revoke-form").listeners.get("submit")({preventDefault() {}});
+  code.value = "https://example.org/abCdeF23";
+  key.value = token;
+  open();
+  assert.equal(node("#existing-confirmation").hidden,true);
+  assert.equal(calls,0);
+  code.value = older;
+  open();
+  assert.equal(node("#existing-confirmation").hidden,false);
+  assert.match(node("#existing-target").textContent, new RegExp(older));
+  assert.equal(calls,0);
+  node("#existing-cancel").listeners.get("click")();
+  assert.equal(key.value,"");
+  assert.equal(calls,0);
+  code.value = "abCdeF23";
+  key.value = token;
+  open();
+  await node("#existing-confirm").listeners.get("click")();
+  assert.equal(calls,1);
+  assert.equal(key.value,"");
+  assert.equal(code.value,"");
+  assert.match(node("#existing-status").textContent,/Link revoked/);
 });

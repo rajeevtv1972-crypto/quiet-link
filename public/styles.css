@@ -204,6 +204,11 @@ h1 { margin: 21px 0 22px; font-size: clamp(45px, 5.6vw, 69px); line-height: 1.04
 .management-warning { margin: 13px 0 12px; padding: 10px; border: 1px solid #f3e3c7; border-radius: 9px; background: #fff9ef; color: #8a7040; font-size: 10px; line-height: 1.65; }
 .management-warning strong { color: #795d2b; }
 .management-label { display: block; margin: 0 0 6px !important; font-size: 10px !important; }
+.existing-link { margin-top: 18px; }
+.existing-link summary { cursor: pointer; color: #393265; font-size: 13px; font-weight: 700; }
+.existing-link form > label, .existing-link form > button { display: block; margin-top: 10px; }
+.existing-link .management-token { height: 44px; font-size: 16px; }
+.existing-link .revoke-confirmation { margin-top: 12px; }
 .management-token-row { display: flex; align-items: center; gap: 8px; }
 .management-token { width: 100%; min-width: 0; height: 37px; padding: 0 9px; border: 1px solid #e1e4ef; border-radius: 8px; background: #fafaff; color: #4b5570; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; }
 .management-help { margin: 7px 0 12px !important; color: #939bad !important; font-size: 9px !important; line-height: 1.6 !important; }

@@ -323,32 +323,8 @@ confirmRevokeButton.addEventListener("click", async () => {
   revokeButton.disabled = true;
   revokeMessage.textContent = "Revoking link…";
   try {
-    const response = await fetch("/api/revoke", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: activeCode, managementToken: activeManagementToken })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || "We couldn't revoke this link. Please try again.");
-    }
-
-    const priorUrl = shortUrl.textContent;
-    shortUrl.removeAttribute("href");
-    shortUrl.textContent = "Revoked: " + priorUrl;
-    shortUrl.classList.add("revoked-link");
-    copyButton.disabled = true;
-    shareButton.disabled = true;
-    downloadQrButton.disabled = true;
-    qrContainer.replaceChildren();
-    qrContainer.dataset.ready = "false";
-    managementControls.hidden = true;
-    revokeConfirmation.hidden = true;
-    revokedState.hidden = false;
-    revokeMessage.textContent = "Link revoked. Cloudflare KV deletion may take a short time to propagate.";
-    activeCode = null;
-    activeManagementToken = null;
-    managementTokenInput.value = "";
+    await revokeLink(activeCode, activeManagementToken);
+    markActiveRevoked();
   } catch (error) {
     revokeMessage.textContent = error.message || "Revocation failed. Please try again.";
     revokeButton.disabled = false;
@@ -357,6 +333,137 @@ confirmRevokeButton.addEventListener("click", async () => {
     submitButton.disabled = false;
     confirmRevokeButton.disabled = false;
     cancelRevokeButton.disabled = false;
+  }
+});
+
+async function revokeLink(code, managementToken) {
+  const response = await fetch("/api/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({ code, managementToken })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.ok !== true) {
+    throw new Error(data.error || "We couldn't revoke this link. Please try again.");
+  }
+}
+
+function markActiveRevoked() {
+  const priorUrl = shortUrl.textContent;
+  shortUrl.removeAttribute("href");
+  shortUrl.textContent = "Revoked: " + priorUrl;
+  shortUrl.classList.add("revoked-link");
+  copyButton.disabled = true;
+  shareButton.disabled = true;
+  downloadQrButton.disabled = true;
+  qrContainer.replaceChildren();
+  qrContainer.dataset.ready = "false";
+  managementControls.hidden = true;
+  revokeConfirmation.hidden = true;
+  revokedState.hidden = false;
+  revokeMessage.textContent = "Link revoked. Cloudflare KV deletion may take a short time to propagate.";
+  activeCode = null;
+  activeManagementToken = null;
+  managementTokenInput.value = "";
+}
+
+function existingCode(value) {
+  if (/^[A-Za-z0-9_-]{8}$/.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (url.origin !== location.origin || url.username || url.password) return null;
+    return url.pathname.match(/^\/([A-Za-z0-9_-]{8})$/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const existingDetails = document.querySelector("#existing-link");
+const existingRevokeForm = document.querySelector("#existing-revoke-form");
+const existingCodeInput = document.querySelector("#existing-code");
+const existingKeyInput = document.querySelector("#existing-key");
+const existingReview = document.querySelector("#existing-review");
+const existingConfirmation = document.querySelector("#existing-confirmation");
+const existingTarget = document.querySelector("#existing-target");
+const existingStatus = document.querySelector("#existing-status");
+const existingConfirm = document.querySelector("#existing-confirm");
+const existingCancel = document.querySelector("#existing-cancel");
+let reviewedCode = null;
+
+function resetExistingReview() {
+  reviewedCode = null;
+  existingKeyInput.value = "";
+  existingConfirmation.hidden = true;
+  existingTarget.textContent = "";
+  existingReview.disabled = existingCodeInput.disabled = existingKeyInput.disabled = false;
+}
+
+existingRevokeForm?.addEventListener("submit", event => {
+  event.preventDefault();
+  if (reviewedCode) return;
+  if (mutationPending) {
+    existingStatus.textContent = "Please wait for the current request to finish.";
+    return;
+  }
+  const code = existingCode(existingCodeInput.value.trim());
+  if (!code) {
+    existingStatus.textContent = "Enter a QuietLink short URL from this site or its eight-character code.";
+    existingCodeInput.focus();
+    return;
+  }
+  if (!/^[a-f0-9]{64}$/i.test(existingKeyInput.value.trim())) {
+    existingStatus.textContent = "Enter the complete private management key.";
+    existingKeyInput.focus();
+    return;
+  }
+  reviewedCode = code;
+  existingTarget.textContent = "Permanently revoke " + location.origin + "/" + code + "? This cannot be undone.";
+  existingStatus.textContent = "";
+  existingReview.disabled = existingCodeInput.disabled = existingKeyInput.disabled = true;
+  existingConfirmation.hidden = false;
+  existingCancel.focus();
+});
+
+existingCancel?.addEventListener("click", () => {
+  resetExistingReview();
+  existingStatus.textContent = "Revocation cancelled. No request was sent.";
+  existingKeyInput.focus();
+});
+
+existingDetails?.addEventListener("toggle", () => {
+  if (!existingDetails.open) {
+    resetExistingReview();
+    existingStatus.textContent = "";
+  }
+});
+
+if (existingRevokeForm) window.addEventListener("pagehide", resetExistingReview);
+
+existingConfirm?.addEventListener("click", async () => {
+  if (!reviewedCode) return;
+  if (mutationPending) {
+    existingStatus.textContent = "Please wait for the current request to finish.";
+    return;
+  }
+  const code = reviewedCode;
+  const key = existingKeyInput.value.trim();
+  existingKeyInput.value = "";
+  mutationPending = true;
+  existingConfirm.disabled = existingCancel.disabled = submitButton.disabled = true;
+  existingStatus.textContent = "Revoking link…";
+  try {
+    await revokeLink(code, key);
+    if (activeCode === code) markActiveRevoked();
+    if (existingDetails.open) existingStatus.textContent = "Link revoked. It can take a short time to stop redirecting everywhere.";
+    existingCodeInput.value = "";
+  } catch (error) {
+    if (existingDetails.open) existingStatus.textContent = error.message || "Revocation failed. Please try again.";
+  } finally {
+    mutationPending = false;
+    existingConfirm.disabled = existingCancel.disabled = submitButton.disabled = false;
+    resetExistingReview();
+    if (existingDetails.open) existingCodeInput.focus();
   }
 });
 
