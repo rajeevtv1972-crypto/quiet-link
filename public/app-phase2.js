@@ -231,7 +231,7 @@ form.addEventListener("submit", async (event) => {
     resultPanel.hidden = false;
     copyButton.disabled = false;
     shareButton.disabled = false;
-    resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    resultPanel.scrollIntoView({ behavior: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   } catch (error) {
     setMessage(error.message || "Something went wrong. Please try again.");
   } finally {
